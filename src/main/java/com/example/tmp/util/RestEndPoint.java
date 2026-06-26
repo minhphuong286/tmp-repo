@@ -18,5 +18,8 @@ public class RestEndPoint {
     // Document
     public static final String DOCUMENT_BASE = BASE_ENDPOINT + "/documents";
     public static final String DOCUMENT_BY_ID = "/{id}";
+    // Document reporting
+    public static final String DOCUMENT_REPORTING = DOCUMENT_BASE + "/reporting";
+    public static final String COUNT_BY_STATUS = "/count-by-status";
 
 }
