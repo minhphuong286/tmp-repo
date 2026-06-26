@@ -1,0 +1,187 @@
+package com.example.tmp.service.impl;
+
+import com.example.tmp.converter.DocumentConverter;
+import com.example.tmp.entity.DocumentEntity;
+import com.example.tmp.enums.Status;
+import com.example.tmp.payload.request.DocumentCreationRequest;
+import com.example.tmp.payload.request.DocumentFilterRequest;
+import com.example.tmp.payload.request.DocumentUpdateRequest;
+import com.example.tmp.payload.response.DocumentResponse;
+import com.example.tmp.payload.response.PageResponse;
+import com.example.tmp.repository.DocumentRepository;
+import com.example.tmp.service.DocumentService;
+import com.example.tmp.util.SecurityUtils;
+import jakarta.persistence.criteria.Predicate;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+
+import static com.example.tmp.util.SecurityUtils.isAdmin;
+
+@Service
+@RequiredArgsConstructor
+@Slf4j
+public class DocumentServiceImpl implements DocumentService {
+    private final DocumentRepository repository;
+
+    @Override
+    public List<DocumentResponse> getAllDocuments() {
+        if (isAdmin()) {
+            return DocumentConverter.toResponses(repository.findAll());
+        }
+        Long currentUserId = SecurityUtils.getCurrentUserId();
+        return DocumentConverter.toResponses(repository.findAllByCreatedBy(currentUserId));
+    }
+
+    @Override
+    public PageResponse<DocumentResponse> getDocuments(DocumentFilterRequest filter) {
+        Sort sort = filter.sortDir().equalsIgnoreCase("asc")
+                ? Sort.by(filter.sortBy()).ascending()
+                : Sort.by(filter.sortBy()).descending();
+
+        Pageable pageable = PageRequest.of(filter.page(), filter.size(), sort);
+
+        Specification<DocumentEntity> spec = buildSpecification(filter);
+
+        Page<DocumentEntity> page = repository.findAll(spec, pageable);
+
+        List<DocumentResponse> content = DocumentConverter.toResponses(page.getContent());
+
+        return new PageResponse<>(
+                content,
+                page.getNumber(),
+                page.getSize(),
+                page.getTotalElements(),
+                page.getTotalPages()
+        );
+    }
+
+    @Override
+    public DocumentResponse getDocumentById(Long id) {
+        if (isAdmin()) {
+            return repository.findById(id)
+                    .map(DocumentConverter::toResponse)
+                    .orElseThrow(() -> new RuntimeException("Document not found"));
+        }
+        Long currentUserId = SecurityUtils.getCurrentUserId();
+        return repository.findByIdAndCreatedBy(id, currentUserId)
+                .map(DocumentConverter::toResponse)
+                .orElseThrow(() -> new AccessDeniedException("Document not found or access denied"));
+    }
+
+    @Transactional
+    @Override
+    public DocumentResponse createDoc(DocumentCreationRequest request) {
+        Long currentUserId = SecurityUtils.getCurrentUserId();
+
+        DocumentEntity entity = new DocumentEntity();
+        entity.setCode(request.code());
+        entity.setTitle(request.title());
+        entity.setDescription(request.description());
+        entity.setCategory(request.category());
+        entity.setFileName(request.fileName());
+        entity.setStatus(Status.DRAFT);
+        entity.setCreatedBy(currentUserId);
+        entity.setCreatedAt(LocalDateTime.now());
+
+        var document = repository.save(entity);
+        log.info("Document created: {}", document.getId());
+        return DocumentConverter.toResponse(document);
+    }
+
+    @Transactional
+    @Override
+    public void updateDoc(Long id, DocumentUpdateRequest request) {
+        if (isAdmin()) {
+            Optional<DocumentEntity> docOpt = repository.findById(id);
+            if (docOpt.isEmpty()) {
+                throw new RuntimeException("Document not found");
+            }
+            DocumentEntity entity = docOpt.get();
+            prvUpdateDoc(entity, request);
+            saveAndUpdatedDoc(entity);
+        }
+        Long currentUserId = SecurityUtils.getCurrentUserId();
+        Optional<DocumentEntity> docOpt = repository.findByIdAndCreatedBy(id, currentUserId);
+        if (docOpt.isEmpty()) {
+            throw new AccessDeniedException("Document not found or access denied");
+        }
+        DocumentEntity entity = docOpt.get();
+        prvUpdateDoc(entity, request);
+        saveAndUpdatedDoc(entity);
+    }
+
+    @Transactional
+    @Override
+    public void deleteDoc(Long id) {
+
+    }
+
+    private Specification<DocumentEntity> buildSpecification(DocumentFilterRequest filter) {
+        return (root, query, cb) -> {
+            List<Predicate> predicates = new ArrayList<>();
+
+            // Ownership: STAFF can only see their own documents
+            if (!isAdmin()) {
+                Long currentUserId = SecurityUtils.getCurrentUserId();
+                predicates.add(cb.equal(root.get("createdBy"), currentUserId));
+            }
+
+            // Filter by status
+            if (filter.status() != null) {
+                predicates.add(cb.equal(root.get("status"), filter.status()));
+            }
+
+            // Filter by category
+            if (filter.category() != null && !filter.category().isBlank()) {
+                predicates.add(cb.equal(
+                        cb.lower(root.get("category")),
+                        filter.category().toLowerCase()
+                ));
+            }
+
+            // Search by title OR code (case-insensitive)
+            if (filter.search() != null && !filter.search().isBlank()) {
+                String keyword = "%" + filter.search().toLowerCase() + "%";
+                Predicate titleMatch = cb.like(cb.lower(root.get("title")), keyword);
+                Predicate codeMatch = cb.like(cb.lower(root.get("code")), keyword);
+                predicates.add(cb.or(titleMatch, codeMatch));
+            }
+
+            return cb.and(predicates.toArray(new Predicate[0]));
+        };
+    }
+
+
+    private void prvUpdateDoc(DocumentEntity entity, DocumentUpdateRequest request) {
+        if (!entity.getTitle().equals(request.title())) {
+            entity.setTitle(request.title());
+        }
+        if (!entity.getDescription().equals(request.description())) {
+            entity.setDescription(request.description());
+        }
+        if (!entity.getStatus().equals(request.status())) {
+            entity.setStatus(request.status());
+        }
+        if (!entity.getFileName().equals(request.fileName())) {
+            entity.setFileName(request.fileName());
+        }
+    }
+
+    private void saveAndUpdatedDoc(DocumentEntity updatedDoc) {
+        var entity = repository.save(updatedDoc);
+        log.info("Document updated: {}", entity.getId());
+    }
+}

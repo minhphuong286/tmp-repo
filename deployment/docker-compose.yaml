@@ -1,0 +1,44 @@
+services:
+  postgresql:
+    image: postgres:latest
+    container_name: tmp-posgresql
+    restart: always
+    environment:
+      POSTGRES_DB: tmpdb
+      POSTGRES_PASSWORD: secret
+      POSTGRES_USER: mp
+    ports:
+      - 5432:5432
+    networks:
+      - tmp-network
+    volumes:
+      - tmp-postgresql-data:/var/lib/postgresql/data
+
+  tmp-app:
+    build:
+      context: ..
+      dockerfile: deployment/Dockerfile
+    image: tmp-app:latest
+    container_name: tmp-run
+    restart: always
+    #    env_file:
+    #      - ./local.env
+    ports:
+      - 8080:8080
+    depends_on:
+      - postgresql
+    networks:
+      - tmp-network
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgresql:5432/tmpdb
+      SPRING_DATASOURCE_USERNAME: mp
+      SPRING_DATASOURCE_PASSWORD: secret
+
+networks:
+  tmp-network:
+    name: tmp-app-network
+    external: true
+
+volumes:
+  tmp-postgresql-data:
+    driver: local
