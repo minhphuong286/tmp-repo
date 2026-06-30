@@ -2,6 +2,7 @@ package com.example.tmp.config;
 
 import com.example.tmp.security.AesPayloadFilter;
 import com.example.tmp.security.CustomAccessDeniedHandler;
+import com.example.tmp.security.HmacSignatureFilter;
 import com.example.tmp.security.JwtAuthenticationEntryPoint;
 import com.example.tmp.security.JwtAuthenticationFilter;
 import lombok.RequiredArgsConstructor;
@@ -32,6 +33,7 @@ public class SecurityConfig {
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
     private final JwtAuthenticationEntryPoint jwtAuthenticationEntryPoint;
     private final CustomAccessDeniedHandler customAccessDeniedHandler;
+    private final HmacSignatureFilter hmacSignatureFilter;
 
     private static final String[] AUTH_WHITELIST = {
 
@@ -59,6 +61,7 @@ public class SecurityConfig {
                 )
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
                 .addFilterBefore(aesPayloadFilter, UsernamePasswordAuthenticationFilter.class)
+                .addFilterAfter(hmacSignatureFilter, JwtAuthenticationFilter.class)
                 .securityContext(securityContext -> securityContext
                         .requireExplicitSave(true))
         ;
