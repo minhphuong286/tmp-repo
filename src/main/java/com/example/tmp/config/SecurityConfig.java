@@ -1,5 +1,6 @@
 package com.example.tmp.config;
 
+import com.example.tmp.security.AesPayloadFilter;
 import com.example.tmp.security.CustomAccessDeniedHandler;
 import com.example.tmp.security.JwtAuthenticationEntryPoint;
 import com.example.tmp.security.JwtAuthenticationFilter;
@@ -43,7 +44,7 @@ public class SecurityConfig {
     };
 
     @Bean
-    public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+    public SecurityFilterChain securityFilterChain(HttpSecurity http, AesPayloadFilter aesPayloadFilter) throws Exception {
         http
                 .authorizeHttpRequests(auth ->
                         auth.requestMatchers(AUTH_WHITELIST).permitAll()
@@ -57,6 +58,7 @@ public class SecurityConfig {
                         .accessDeniedHandler(customAccessDeniedHandler)
                 )
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
+                .addFilterBefore(aesPayloadFilter, UsernamePasswordAuthenticationFilter.class)
                 .securityContext(securityContext -> securityContext
                         .requireExplicitSave(true))
         ;
