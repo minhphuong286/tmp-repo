@@ -4,6 +4,7 @@ import jakarta.annotation.Nullable;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.InputStream;
+import java.time.Duration;
 
 public interface S3Service {
     /**
@@ -28,4 +29,6 @@ public interface S3Service {
     void deleteFile(String key);
 
     String resolveUrl(String s3Key);
+
+    String generatePresignedUrl(String key, Duration duration);
 }

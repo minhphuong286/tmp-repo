@@ -26,6 +26,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -80,12 +81,18 @@ public class DocumentServiceImpl implements DocumentService {
     public DocumentResponse getDocumentById(Long id) {
         if (isAdmin()) {
             return repository.findById(id)
-                    .map(DocumentConverter::toResponse)
+                    .map(entity -> {
+                        String signedUrl = s3Service.generatePresignedUrl(entity.getS3Key(), Duration.ofMinutes(5));
+                        return DocumentConverter.toResponse(entity, signedUrl);
+                    })
                     .orElseThrow(() -> new RuntimeException("Document not found"));
         }
         Long currentUserId = SecurityUtils.getCurrentUserId();
         return repository.findByIdAndCreatedBy(id, currentUserId)
-                .map(DocumentConverter::toResponse)
+                .map(entity -> {
+                    String signedUrl = s3Service.generatePresignedUrl(entity.getS3Key(), Duration.ofMinutes(5));
+                    return DocumentConverter.toResponse(entity, signedUrl);
+                })
                 .orElseThrow(() -> new AccessDeniedException("Document not found or access denied"));
     }
 
@@ -119,7 +126,7 @@ public class DocumentServiceImpl implements DocumentService {
             entity.setS3Key(s3Key);
             var document = repository.save(entity);
             log.info("Document created: {}", document.getId());
-            return DocumentConverter.toResponse(document);
+            return DocumentConverter.toResponse(document, null);
         } catch (Exception e) {
             log.error("Failed to save new file for key={}, rolling back S3 upload", s3Key, e);
             deleteUploadedDoc(s3Key); // compensate — remove the just-uploaded file

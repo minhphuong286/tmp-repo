@@ -19,6 +19,8 @@ public record DocumentResponse(
 
         String fileName,
 
+        String fileSignedUrl,
+
         LocalDateTime createdAt,
 
         Long createdBy

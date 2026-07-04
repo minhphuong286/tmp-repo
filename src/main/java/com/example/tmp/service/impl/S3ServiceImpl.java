@@ -14,9 +14,12 @@ import software.amazon.awssdk.services.s3.model.DeleteObjectRequest;
 import software.amazon.awssdk.services.s3.model.GetObjectRequest;
 import software.amazon.awssdk.services.s3.model.GetObjectResponse;
 import software.amazon.awssdk.services.s3.model.PutObjectRequest;
+import software.amazon.awssdk.services.s3.presigner.S3Presigner;
+import software.amazon.awssdk.services.s3.presigner.model.GetObjectPresignRequest;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.time.Duration;
 import java.util.UUID;
 
 @Service
@@ -25,6 +28,7 @@ import java.util.UUID;
 public class S3ServiceImpl implements S3Service {
     private final S3Properties s3Properties;
     private final S3Client s3Client;
+    private final S3Presigner s3Presigner;
 
 
     @Override
@@ -98,5 +102,21 @@ public class S3ServiceImpl implements S3Service {
                 s3Properties.getBucketName(),
                 s3Properties.getRegion(),
                 s3Key);
+    }
+
+    @Override
+    public String generatePresignedUrl(String key, Duration duration) {
+        if (key == null || key.isBlank()) return null;
+        GetObjectRequest getRequest = GetObjectRequest.builder()
+                .bucket(s3Properties.getBucketName())
+                .key(key)
+                .build();
+
+        GetObjectPresignRequest presignRequest = GetObjectPresignRequest.builder()
+                .signatureDuration(duration)
+                .getObjectRequest(getRequest)
+                .build();
+
+        return s3Presigner.presignGetObject(presignRequest).url().toString();
     }
 }
