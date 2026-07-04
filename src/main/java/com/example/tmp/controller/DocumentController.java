@@ -77,9 +77,9 @@ public class DocumentController {
 
     @PreAuthorize("hasAuthority('ADMIN')")
     @DeleteMapping(DOCUMENT_BY_ID)
-    public ResponseEntity<ApiResponse<Void>> deleteDocument(@PathVariable Long id) {
+    public ResponseEntity<Void> deleteDocument(@PathVariable Long id) {
         documentService.deleteDoc(id);
-        return ResponseEntity.ok(ResponseHandler.successResponse("Document deleted successfully"));
+        return ResponseEntity.noContent().build();
     }
 
 

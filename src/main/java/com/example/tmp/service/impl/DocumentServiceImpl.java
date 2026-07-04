@@ -172,7 +172,19 @@ public class DocumentServiceImpl implements DocumentService {
     @Transactional
     @Override
     public void deleteDoc(Long id) {
-
+        Optional<DocumentEntity> docOpt = repository.findById(id);
+        if (docOpt.isEmpty()) {
+            return;
+        }
+        DocumentEntity entity = docOpt.get();
+        repository.delete(entity);
+        String s3Key = entity.getS3Key();
+        try {
+            deleteUploadedDoc(s3Key);
+            log.info("Document deleted with id: {}", id);
+        } catch (Exception e) {
+            log.warn("Failed to delete S3 object for document {}: key={}", id, s3Key, e);
+        }
     }
 
     private Specification<DocumentEntity> buildSpecification(DocumentFilterRequest filter) {
