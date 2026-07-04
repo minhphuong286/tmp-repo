@@ -13,7 +13,7 @@ public class RestEndPoint {
     // User
     public static final String USER_BASE = BASE_ENDPOINT + "/users";
     public static final String USER_BY_ID = "/{id}";
-
+    public static final String AVATAR = "/avatar";
 
     // Document
     public static final String DOCUMENT_BASE = BASE_ENDPOINT + "/documents";

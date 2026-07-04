@@ -17,12 +17,12 @@ public class S3Config {
     @Bean
     public S3Client s3Client() {
         AwsBasicCredentials credentials = AwsBasicCredentials.create(
-                s3Properties.getCloudAwsAccessKey(),
-                s3Properties.getCloudAwsSecretKey()
+                s3Properties.getAccessKey(),
+                s3Properties.getSecretKey()
         );
 
         return S3Client.builder()
-                .region(Region.of(s3Properties.getCloudAwsRegion()))
+                .region(Region.of(s3Properties.getRegion()))
                 .credentialsProvider(StaticCredentialsProvider.create(credentials))
                 .build();
     }

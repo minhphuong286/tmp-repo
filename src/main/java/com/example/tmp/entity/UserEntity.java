@@ -1,6 +1,7 @@
 package com.example.tmp.entity;
 
 import com.example.tmp.enums.Role;
+import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -28,4 +29,7 @@ public class UserEntity {
 
     @Enumerated(EnumType.STRING)
     private Role role;
+
+    @Column(name = "avatar_s3_key")
+    private String avatarS3Key;
 }

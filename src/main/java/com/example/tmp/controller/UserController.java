@@ -6,6 +6,7 @@ import com.example.tmp.payload.response.UserResponse;
 import com.example.tmp.service.UserService;
 import com.example.tmp.util.ApiResponse;
 import com.example.tmp.util.ResponseHandler;
+import io.swagger.v3.oas.annotations.Operation;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -14,12 +15,16 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 
+import static com.example.tmp.util.RestEndPoint.AVATAR;
 import static com.example.tmp.util.RestEndPoint.USER_BASE;
 import static com.example.tmp.util.RestEndPoint.USER_BY_ID;
 
@@ -56,6 +61,17 @@ public class UserController {
     ) {
         userService.updateUserById(id, request);
         return ResponseEntity.ok(ResponseHandler.successResponse("User updated successfully"));
+    }
+
+    @PreAuthorize("hasAuthority('ADMIN')")
+    @Operation(summary = "Update user avatar", description = "Upload a new avatar image for the user")
+    @PutMapping(USER_BY_ID + AVATAR)
+    public ResponseEntity<Void> updateUserAvatar(
+            @PathVariable(name = "id") Long userId,
+            @RequestParam MultipartFile file
+    ) {
+        userService.updateUserAvatar(userId, file);
+        return ResponseEntity.noContent().build();
     }
 
     @PreAuthorize("hasAuthority('ADMIN')")

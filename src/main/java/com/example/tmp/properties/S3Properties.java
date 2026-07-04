@@ -10,12 +10,11 @@ import org.springframework.stereotype.Component;
 @Getter
 @Setter
 public class S3Properties {
-    String cloudAwsBucketName;
+    String bucketName;
 
-    String cloudAwsRegion;
+    String region;
 
-    String cloudAwsAccessKey;
+    String accessKey;
 
-    String cloudAwsSecretKey;
-
+    String secretKey;
 }

@@ -1,5 +1,6 @@
 package com.example.tmp.service;
 
+import jakarta.annotation.Nullable;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.InputStream;
@@ -13,6 +14,8 @@ public interface S3Service {
      */
     String uploadFile(MultipartFile file);
 
+    String uploadFile(byte[] bytes, String fileName, String contentType, @Nullable String folder);
+
     /**
      * Downloads a file from S3.
      *
@@ -21,4 +24,7 @@ public interface S3Service {
      */
     InputStream downloadFile(String key);
 
+    void deleteFile(String key);
+
+    String resolveUrl(String s3Key);
 }
