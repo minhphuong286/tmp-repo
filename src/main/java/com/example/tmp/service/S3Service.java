@@ -10,9 +10,10 @@ public interface S3Service {
      * Uploads a file to S3.
      *
      * @param file the multipart file to upload
+     * @param folder the specific folder in bucket
      * @return the S3 key (path) under which the file was stored
      */
-    String uploadFile(MultipartFile file);
+    String uploadFile(MultipartFile file, @Nullable String folder);
 
     String uploadFile(byte[] bytes, String fileName, String contentType, @Nullable String folder);
 

@@ -28,9 +28,8 @@ public class S3ServiceImpl implements S3Service {
 
 
     @Override
-    public String uploadFile(MultipartFile file) {
-        String key = UUID.randomUUID() + "_" + file.getOriginalFilename();
-
+    public String uploadFile(MultipartFile file, @Nullable String folder) {
+        String key = buildKey(folder, file.getOriginalFilename());
         try {
             PutObjectRequest putRequest = PutObjectRequest.builder()
                     .bucket(s3Properties.getBucketName())

@@ -1,0 +1,2 @@
+ALTER TABLE documents
+    ADD COLUMN s3_key VARCHAR(512);

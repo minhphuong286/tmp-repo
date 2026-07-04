@@ -1,5 +1,8 @@
 package com.example.tmp.payload.request;
 
+import jakarta.validation.constraints.NotNull;
+import org.springframework.web.multipart.MultipartFile;
+
 public record DocumentCreationRequest(
         String code,
 
@@ -9,6 +12,7 @@ public record DocumentCreationRequest(
 
         String category,
 
-        String fileName
+        @NotNull
+        MultipartFile file
 ) {
 }

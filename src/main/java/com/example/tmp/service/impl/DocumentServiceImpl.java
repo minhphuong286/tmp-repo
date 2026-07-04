@@ -10,6 +10,8 @@ import com.example.tmp.payload.response.DocumentResponse;
 import com.example.tmp.payload.response.PageResponse;
 import com.example.tmp.repository.DocumentRepository;
 import com.example.tmp.service.DocumentService;
+import com.example.tmp.service.S3Service;
+import com.example.tmp.util.FileValidationUtils;
 import com.example.tmp.util.SecurityUtils;
 import jakarta.persistence.criteria.Predicate;
 import lombok.RequiredArgsConstructor;
@@ -22,11 +24,13 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 import static com.example.tmp.util.SecurityUtils.isAdmin;
 
@@ -35,6 +39,10 @@ import static com.example.tmp.util.SecurityUtils.isAdmin;
 @Slf4j
 public class DocumentServiceImpl implements DocumentService {
     private final DocumentRepository repository;
+    private final S3Service s3Service;
+
+    private static final long MAX_DOC_SIZE = 10 * 1024 * 1024L; //  10 MB
+    private static final String DOC_FOLDER = "documents";
 
     @Override
     public List<DocumentResponse> getAllDocuments() {
@@ -81,7 +89,6 @@ public class DocumentServiceImpl implements DocumentService {
                 .orElseThrow(() -> new AccessDeniedException("Document not found or access denied"));
     }
 
-    @Transactional
     @Override
     public DocumentResponse createDoc(DocumentCreationRequest request) {
         Long currentUserId = SecurityUtils.getCurrentUserId();
@@ -91,14 +98,46 @@ public class DocumentServiceImpl implements DocumentService {
         entity.setTitle(request.title());
         entity.setDescription(request.description());
         entity.setCategory(request.category());
-        entity.setFileName(request.fileName());
         entity.setStatus(Status.DRAFT);
         entity.setCreatedBy(currentUserId);
         entity.setCreatedAt(LocalDateTime.now());
 
-        var document = repository.save(entity);
-        log.info("Document created: {}", document.getId());
-        return DocumentConverter.toResponse(document);
+        MultipartFile file = request.file();
+        final String validFileName = FileValidationUtils.sanitizeFileName(file.getOriginalFilename());
+        entity.setFileName(validFileName);
+
+        FileValidationUtils.validateMimeType(file, Set.of(
+                "text/plain",
+                "application/pdf",
+                "application/msword",
+                "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        ));
+        FileValidationUtils.validateFileSize(file, MAX_DOC_SIZE);
+        String s3Key = s3Service.uploadFile(file, DOC_FOLDER);
+
+        try {
+            entity.setS3Key(s3Key);
+            var document = repository.save(entity);
+            log.info("Document created: {}", document.getId());
+            return DocumentConverter.toResponse(document);
+        } catch (Exception e) {
+            log.error("Failed to save new file for key={}, rolling back S3 upload", s3Key, e);
+            deleteUploadedDoc(s3Key); // compensate — remove the just-uploaded file
+            throw new RuntimeException("Failed to update file, please try again", e);
+        }
+    }
+
+    private void deleteUploadedDoc(String oldKey) {
+        if (oldKey == null || oldKey.isBlank()) {
+            return;
+        }
+        try {
+            s3Service.deleteFile(oldKey);
+            log.info("Deleted old file from S3, key={}", oldKey);
+        } catch (Exception e) {
+            // Can be cleaned up later via a scheduled S3 orphan cleanup job
+            log.warn("Failed to delete old file from S3, key={}. Will require manual cleanup.", oldKey, e);
+        }
     }
 
     @Transactional

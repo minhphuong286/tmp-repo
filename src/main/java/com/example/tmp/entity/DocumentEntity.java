@@ -28,6 +28,9 @@ public class DocumentEntity {
     @Column(name = "file_name")
     private String fileName;
 
+    @Column(name = "s3_key")
+    private String s3Key;
+
     private String code;
 
     private String title;
